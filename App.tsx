@@ -12,7 +12,7 @@ import Products from './views/Products';
 import Insumos from './views/Insumos';
 import SalesHistory from './views/SalesHistory';
 import CaixaHistory from './views/CaixaHistory';
-// Added Store to the imports from lucide-react to fix the "Cannot find name 'Store'" error on line 314
+import LandingPage from './views/LandingPage';
 import { Menu, AlertTriangle, ShieldCheck, LogIn, UserPlus, Loader2, Clock, Store } from 'lucide-react';
 
 const DEV_EMAIL = 'lucinaldosantos601@gmail.com';
@@ -26,6 +26,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [isSignUp, setIsSignUp] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
+  const [showLanding, setShowLanding] = useState(true); // Controle da Landing Page
 
   // Form states
   const [formData, setFormData] = useState({
@@ -51,10 +52,12 @@ const App: React.FC = () => {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
+      if (session) setShowLanding(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
+      if (session) setShowLanding(false);
     });
 
     return () => subscription.unsubscribe();
@@ -120,6 +123,7 @@ const App: React.FC = () => {
     await supabase.auth.signOut();
     setPerfil(null);
     setSubStatus(null);
+    setShowLanding(true);
     setFormData({ nomeEmpresa: '', nomeUsuario: '', email: '', senha: '' });
   };
 
@@ -141,8 +145,6 @@ const App: React.FC = () => {
           password: formData.senha 
         });
         if (loginErr) throw loginErr;
-        
-        alert('Conta criada com sucesso! Aproveite seus 7 dias de teste grátis.');
       } else {
         const { error } = await supabase.auth.signInWithPassword({ 
           email: formData.email, 
@@ -167,21 +169,27 @@ const App: React.FC = () => {
 
   if (!isConfigured) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-        <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border border-amber-100 max-w-lg text-center">
-          <div className="bg-amber-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <AlertTriangle className="w-10 h-10 text-amber-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Configuração Necessária</h1>
-          <p className="text-gray-600 mb-8">
-            As variáveis de ambiente do Supabase não foram detectadas.
-          </p>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6 text-center">
+        <div className="bg-white p-10 rounded-[2.5rem] shadow-xl max-w-lg">
+          <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto mb-6" />
+          <h1 className="text-2xl font-bold">Atenção</h1>
+          <p className="text-gray-500 mt-2">Variáveis de ambiente do Supabase não configuradas.</p>
         </div>
       </div>
     );
   }
 
+  // Se não estiver logado
   if (!session) {
+    if (showLanding) {
+      return (
+        <LandingPage 
+          onLogin={() => { setShowLanding(false); setIsSignUp(false); }} 
+          onSignUp={() => { setShowLanding(false); setIsSignUp(true); }} 
+        />
+      );
+    }
+
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
         <div className="w-full max-w-md bg-white p-10 rounded-[2.5rem] shadow-2xl border border-gray-100">
@@ -191,9 +199,7 @@ const App: React.FC = () => {
             </div>
             <h1 className="text-3xl font-black text-gray-900 tracking-tighter">Gestão Caixa</h1>
             <p className="text-gray-500 mt-2 font-medium text-center">
-              {isSignUp 
-                ? 'Teste grátis por 7 dias. Sem compromisso.' 
-                : 'Seja bem-vindo de volta ao seu painel.'}
+              {isSignUp ? 'Teste grátis por 7 dias. Sem compromisso.' : 'Seja bem-vindo de volta ao seu painel.'}
             </p>
           </div>
 
@@ -248,16 +254,16 @@ const App: React.FC = () => {
             </button>
           </form>
           
-          <div className="mt-10 pt-8 border-t border-gray-100 text-center">
+          <div className="mt-10 pt-8 border-t border-gray-100 text-center flex flex-col gap-4">
             <p className="text-sm text-gray-500 font-medium">
-              {isSignUp ? 'Já tem uma empresa cadastrada?' : 'Ainda não tem conta?'} 
-              <button 
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="text-green-600 font-black hover:underline ml-1"
-              >
+              {isSignUp ? 'Já tem uma empresa?' : 'Ainda não tem conta?'} 
+              <button onClick={() => setIsSignUp(!isSignUp)} className="text-green-600 font-black hover:underline ml-1">
                 {isSignUp ? 'Fazer Login' : 'Cadastre-se agora'}
               </button>
             </p>
+            <button onClick={() => setShowLanding(true)} className="text-xs text-gray-400 font-bold uppercase hover:text-gray-600 transition tracking-widest">
+              Voltar para a página inicial
+            </button>
           </div>
         </div>
       </div>
@@ -269,7 +275,7 @@ const App: React.FC = () => {
       <div className="h-screen flex items-center justify-center bg-gray-50">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="font-bold text-gray-500 animate-pulse">Carregando seus dados...</p>
+          <p className="font-bold text-gray-500 animate-pulse">Sincronizando...</p>
         </div>
       </div>
     );
@@ -319,17 +325,13 @@ const App: React.FC = () => {
           <div className="w-10"></div>
         </header>
 
-        {/* Info Banner para Trial/Assinatura Próxima do Fim */}
         {subStatus && getDaysRemaining() <= 7 && (
           <div className="bg-amber-50 border-b border-amber-100 px-6 py-2 flex items-center justify-between">
             <div className="flex items-center gap-2 text-amber-800 text-sm font-bold">
               <Clock className="w-4 h-4" />
               Sua assinatura expira em {getDaysRemaining()} {getDaysRemaining() === 1 ? 'dia' : 'dias'}.
             </div>
-            <button 
-              onClick={() => setActiveView('assinatura')}
-              className="text-xs font-black uppercase text-amber-700 hover:underline"
-            >
+            <button onClick={() => setActiveView('assinatura')} className="text-xs font-black uppercase text-amber-700 hover:underline">
               Renovar Agora
             </button>
           </div>
@@ -338,7 +340,7 @@ const App: React.FC = () => {
         {session.user.email === DEV_EMAIL && (
           <div className="bg-green-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2">
             <ShieldCheck className="w-4 h-4" />
-            ACESSO ENGENHEIRO ATIVO (MODO MASTER)
+            MODO MASTER ATIVO
           </div>
         )}
 
