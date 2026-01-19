@@ -1,0 +1,7 @@
+{
+  "name": "Gestão Caixa - SaaS Multiempresa",
+  "description": "Sistema completo de PDV e gestão para mercados com suporte multi-tenant, assinaturas via Mercado Pago e modo PWA.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
